@@ -1,0 +1,38 @@
+.code-viewer {
+    max-height: 70vh;
+    overflow: auto;
+}
+
+.code-editor {
+    min-height: 70vh;
+    resize: vertical;
+}
+
+.code-box {
+    max-height: 200px;
+    overflow: auto;
+    white-space: pre-wrap;
+}
+
+.proxy-group-header {
+    cursor: pointer;
+}
+
+.proxy-group-header.no-children {
+    cursor: default;
+}
+
+.chevron {
+    width: 16px;
+    height: 16px;
+    transition: transform 0.15s;
+}
+
+.chevron-placeholder {
+    display: inline-block;
+    width: 16px;
+}
+
+.proxy-group.expanded .chevron {
+    transform: rotate(90deg);
+}

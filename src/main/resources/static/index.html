@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HAProxy UI</title>
+    <link rel="stylesheet" href="/vendor/bootstrap/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/style.css?v=7">
+</head>
+<body class="bg-body-tertiary">
+    <nav class="navbar navbar-expand bg-dark sticky-top" data-bs-theme="dark">
+        <div class="container">
+            <span class="navbar-brand fw-semibold">HAProxy</span>
+            <span id="socket-status" class="badge text-bg-secondary me-auto">Connexion…</span>
+            <div class="d-flex gap-2">
+                <button id="btn-validate" class="btn btn-outline-light btn-sm" type="button">Valider la config</button>
+                <button id="btn-open-restart" class="btn btn-primary btn-sm" type="button">Redémarrer</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-4">
+        <div id="pending-banner" class="alert alert-warning d-flex justify-content-between align-items-center d-none">
+            <span>Des modifications ont été écrites dans <code>haproxy.cfg</code>. Redémarrez HAProxy pour les appliquer.</span>
+            <button id="btn-banner-restart" class="btn btn-sm btn-warning" type="button">Appliquer</button>
+        </div>
+
+        <ul class="nav nav-tabs mb-4" role="tablist">
+            <li class="nav-item"><button class="nav-link active" data-tab="dashboard" role="tab" aria-selected="true" type="button">Temps réel</button></li>
+            <li class="nav-item"><button class="nav-link" data-tab="config" role="tab" aria-selected="false" type="button">Configuration</button></li>
+            <li class="nav-item"><button class="nav-link" data-tab="raw" role="tab" aria-selected="false" type="button">haproxy.cfg</button></li>
+        </ul>
+
+        <div class="tab-content">
+            <section id="tab-dashboard" class="tab-pane fade show active">
+                <div class="row g-3 mb-4">
+                    <div class="col-6 col-lg-3">
+                        <div class="card h-100"><div class="card-body">
+                            <div class="text-body-secondary small">Frontends actifs</div>
+                            <div id="kpi-frontends" class="fs-2 fw-semibold">—</div>
+                        </div></div>
+                    </div>
+                    <div class="col-6 col-lg-3">
+                        <div class="card h-100"><div class="card-body">
+                            <div class="text-body-secondary small">Backends actifs</div>
+                            <div id="kpi-backends" class="fs-2 fw-semibold">—</div>
+                        </div></div>
+                    </div>
+                    <div class="col-6 col-lg-3">
+                        <div class="card h-100"><div class="card-body">
+                            <div class="text-body-secondary small">Nœuds UP</div>
+                            <div id="kpi-servers" class="fs-2 fw-semibold">—</div>
+                        </div></div>
+                    </div>
+                    <div class="col-6 col-lg-3">
+                        <div class="card h-100"><div class="card-body">
+                            <div class="text-body-secondary small">Sessions actives</div>
+                            <div id="kpi-sessions" class="fs-2 fw-semibold">—</div>
+                        </div></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <h2 class="h5 mb-0">Statut des services et nœuds</h2>
+                            <small class="text-body-secondary">Données en direct depuis le socket d'administration</small>
+                        </div>
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="auto-refresh" checked>
+                                <label class="form-check-label" for="auto-refresh">Auto (5s)</label>
+                            </div>
+                            <button id="btn-refresh-stats" class="btn btn-outline-secondary btn-sm" type="button">Actualiser</button>
+                        </div>
+                    </div>
+
+                    <div id="stats-empty" class="card-body text-center py-5 d-none">
+                        <p class="h6">Aucun frontend ni backend actif</p>
+                        <p class="text-body-secondary">Créez vos premières sections dans l'onglet Configuration puis redémarrez HAProxy.</p>
+                        <button id="btn-go-config" class="btn btn-primary btn-sm" type="button">Configurer HAProxy</button>
+                    </div>
+
+                    <div id="stats-groups" class="list-group list-group-flush"></div>
+                </div>
+            </section>
+
+            <section id="tab-config" class="tab-pane fade">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <div>
+                        <h2 class="h5 mb-0">Frontends, Backends &amp; Nœuds</h2>
+                        <small class="text-body-secondary">Gérez les sections de <code>/etc/haproxy/haproxy.cfg</code></small>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button id="btn-open-section" class="btn btn-outline-primary" type="button">+ Nouvelle section</button>
+                        <button id="btn-open-server" class="btn btn-primary" type="button">+ Ajouter un nœud</button>
+                    </div>
+                </div>
+
+                <div id="sections-empty" class="card card-body text-center py-5 d-none">
+                    <p class="h6">Aucune section configurée</p>
+                    <p class="text-body-secondary">Commencez par créer un <strong>backend</strong>, ajoutez-y des nœuds, puis créez un <strong>frontend</strong> qui pointe vers ce backend.</p>
+                    <div><button id="btn-empty-section" class="btn btn-primary btn-sm" type="button">+ Créer un backend</button></div>
+                </div>
+
+                <div id="sections-grid" class="row g-3"></div>
+            </section>
+
+            <section id="tab-raw" class="tab-pane fade">
+                <div id="validation-result" class="alert d-none"></div>
+
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <h2 class="h5 mb-0">Fichier <code>haproxy.cfg</code></h2>
+                            <small id="raw-config-subtitle" class="text-body-secondary">Lecture directe du fichier de configuration</small>
+                        </div>
+                        <div id="raw-toolbar-view" class="btn-group btn-group-sm">
+                            <button id="btn-edit-config" class="btn btn-outline-primary" type="button">Modifier</button>
+                            <button id="btn-copy-config" class="btn btn-outline-secondary" type="button">Copier</button>
+                            <button id="btn-refresh-config" class="btn btn-outline-secondary" type="button">Recharger</button>
+                        </div>
+                        <div id="raw-toolbar-edit" class="btn-group btn-group-sm d-none">
+                            <button id="btn-cancel-config" class="btn btn-outline-secondary" type="button">Annuler</button>
+                            <button id="btn-save-config" class="btn btn-primary" type="button">Enregistrer</button>
+                        </div>
+                    </div>
+                    <pre id="raw-config" class="code-viewer mb-0 p-3 bg-dark text-light">Chargement…</pre>
+                    <textarea id="raw-config-editor" class="code-editor form-control font-monospace rounded-0 d-none" spellcheck="false" aria-label="Éditeur haproxy.cfg"></textarea>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <div id="modal-section" class="modal fade" tabindex="-1" aria-labelledby="modal-section-title" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <form id="form-section" class="modal-content">
+                <div class="modal-header">
+                    <h3 id="modal-section-title" class="modal-title h5">Nouvelle section</h3>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="btn-group w-100 mb-3" role="group" aria-label="Type de section">
+                        <button type="button" class="segmented-btn btn btn-outline-primary active" data-section-type="backend">Backend</button>
+                        <button type="button" class="segmented-btn btn btn-outline-primary" data-section-type="frontend">Frontend</button>
+                    </div>
+                    <input type="hidden" id="section-type" value="backend">
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-8">
+                            <label class="form-label" for="section-name">Nom de la section</label>
+                            <input class="form-control" id="section-name" type="text" placeholder="ex: web_back" required pattern="[a-zA-Z0-9_.-]+">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="section-mode">Mode</label>
+                            <select class="form-select" id="section-mode">
+                                <option value="">Par défaut</option>
+                                <option value="http">mode http</option>
+                                <option value="tcp">mode tcp</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="fields-backend">
+                        <div class="mb-3">
+                            <label class="form-label" for="backend-balance">Algorithme de répartition</label>
+                            <select class="form-select" id="backend-balance">
+                                <option value="roundrobin">roundrobin (tour à tour)</option>
+                                <option value="leastconn">leastconn (moins de connexions)</option>
+                                <option value="source">source (affinité IP client)</option>
+                            </select>
+                        </div>
+
+                        <div class="border rounded p-3 mb-3">
+                            <div class="mb-3">
+                                <label class="form-label" for="backend-health-mode">Health Check</label>
+                                <select class="form-select" id="backend-health-mode">
+                                    <option value="tcp">TCP (par défaut)</option>
+                                    <option value="http">HTTP (option httpchk)</option>
+                                    <option value="tcp-check">TCP Check (option tcp-check)</option>
+                                </select>
+                            </div>
+
+                            <div id="fields-health-http" class="row g-3 mb-3 d-none">
+                                <div class="col-md-3">
+                                    <label class="form-label" for="health-method">Méthode</label>
+                                    <select class="form-select" id="health-method">
+                                        <option value="GET">GET</option>
+                                        <option value="HEAD">HEAD</option>
+                                        <option value="OPTIONS">OPTIONS</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="health-path">Chemin</label>
+                                    <input class="form-control" id="health-path" type="text" value="/health" placeholder="/health">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label" for="health-expect">Code HTTP</label>
+                                    <input class="form-control" id="health-expect" type="text" placeholder="200">
+                                </div>
+                            </div>
+
+                            <div id="fields-health-timing" class="row g-3 d-none">
+                                <div class="col-md-4">
+                                    <label class="form-label" for="health-inter">Intervalle <span class="text-body-secondary">(inter)</span></label>
+                                    <input class="form-control" id="health-inter" type="text" placeholder="ex: 3s">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label" for="health-fall">Échecs <span class="text-body-secondary">(fall)</span></label>
+                                    <input class="form-control" id="health-fall" type="number" min="1" placeholder="3">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label" for="health-rise">Succès <span class="text-body-secondary">(rise)</span></label>
+                                    <input class="form-control" id="health-rise" type="number" min="1" placeholder="2">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="border rounded p-3 mb-3">
+                            <div class="mb-3">
+                                <label class="form-label" for="backend-sticky-mode">Sticky Sessions</label>
+                                <select class="form-select" id="backend-sticky-mode">
+                                    <option value="none">Aucune</option>
+                                    <option value="cookie">Cookie-based</option>
+                                    <option value="stick-table">Stick table</option>
+                                    <option value="source">Source IP Hashing</option>
+                                </select>
+                            </div>
+
+                            <div id="fields-sticky-cookie" class="d-none">
+                                <label class="form-label" for="sticky-cookie-name">Nom du cookie</label>
+                                <input class="form-control" id="sticky-cookie-name" type="text" value="SERVERID" placeholder="SERVERID" pattern="[a-zA-Z0-9_.-]+">
+                                <div class="form-text">Ajoute automatiquement <code>cookie &lt;nom&gt;</code> sur chaque nœud du backend.</div>
+                            </div>
+
+                            <div id="fields-sticky-table" class="d-none">
+                                <div class="mb-3">
+                                    <label class="form-label" for="sticky-table-key">Clé de tracking</label>
+                                    <select class="form-select" id="sticky-table-key">
+                                        <option value="src">IP source (src — HTTP ou TCP)</option>
+                                        <option value="header">Custom Header HTTP (req.hdr)</option>
+                                    </select>
+                                </div>
+                                <div id="fields-sticky-header" class="mb-3 d-none">
+                                    <label class="form-label" for="sticky-header-name">Nom du header HTTP</label>
+                                    <input class="form-control" id="sticky-header-name" type="text" value="X-Session-ID" placeholder="ex: X-Session-ID">
+                                </div>
+                                <div class="row g-3">
+                                    <div class="col-6">
+                                        <label class="form-label" for="sticky-table-size">Taille table</label>
+                                        <input class="form-control" id="sticky-table-size" type="text" value="100k" placeholder="100k">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label" for="sticky-table-expire">Expiration</label>
+                                        <input class="form-control" id="sticky-table-expire" type="text" value="30m" placeholder="30m">
+                                    </div>
+                                </div>
+                                <div id="sticky-table-hint" class="form-text">Persistance en mémoire basée sur l'adresse IP client (<code>stick on src</code>).</div>
+                            </div>
+
+                            <div id="fields-sticky-source" class="d-none">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="sticky-source-consistent" checked>
+                                    <label class="form-check-label" for="sticky-source-consistent">Activer <code>hash-type consistent</code> (recommandé)</label>
+                                </div>
+                                <div class="form-text">Utilise <code>balance source</code> pour router chaque IP client vers le même nœud.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="fields-frontend" class="d-none">
+                        <div class="mb-3">
+                            <label class="form-label" for="frontend-bind">Écoute (bind)</label>
+                            <input class="form-control" id="frontend-bind" type="text" value="*:80" placeholder="ex: *:80 ou 0.0.0.0:8080">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="frontend-default-backend">Backend par défaut</label>
+                            <select class="form-select" id="frontend-default-backend"></select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="form-label" for="section-extra">Directives supplémentaires <span class="text-body-secondary">(optionnel, 1 par ligne)</span></label>
+                        <textarea class="form-control font-monospace" id="section-extra" rows="3" placeholder="ex: option httpchk GET /health"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button id="btn-submit-section" type="submit" class="btn btn-primary">Créer la section</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal-server" class="modal fade" tabindex="-1" aria-labelledby="modal-server-title" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="form-server" class="modal-content">
+                <div class="modal-header">
+                    <h3 id="modal-server-title" class="modal-title h5">Ajouter un nœud</h3>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="server-backend">Backend cible</label>
+                        <select class="form-select" id="server-backend" required></select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="server-name">Nom du nœud</label>
+                        <input class="form-control" id="server-name" type="text" placeholder="ex: web1" required pattern="[a-zA-Z0-9_.-]+">
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-8">
+                            <label class="form-label" for="server-address">Adresse IP / Hôte</label>
+                            <input class="form-control" id="server-address" type="text" placeholder="ex: 192.168.1.10" required>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label" for="server-port">Port</label>
+                            <input class="form-control" id="server-port" type="number" min="1" max="65535" value="80" required>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label" for="server-options">Options</label>
+                        <input class="form-control" id="server-options" type="text" value="check" placeholder="ex: check weight 1">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button id="btn-submit-server" type="submit" class="btn btn-primary">Ajouter le nœud</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal-restart" class="modal fade" tabindex="-1" aria-labelledby="modal-restart-title" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="form-restart" class="modal-content">
+                <div class="modal-header">
+                    <h3 id="modal-restart-title" class="modal-title h5">Redémarrer HAProxy</h3>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body">
+                    <p>La configuration sera automatiquement validée avec <code>haproxy -c</code> avant le redémarrage du service.</p>
+                    <label class="form-label" for="sudo-password">Mot de passe sudo</label>
+                    <input class="form-control" id="sudo-password" type="password" autocomplete="current-password" required>
+                    <pre id="restart-details" class="code-box bg-dark text-light rounded p-3 mt-3 mb-0 d-none"></pre>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button id="btn-confirm-restart" type="submit" class="btn btn-primary">Valider et redémarrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="toast-container" class="toast-container position-fixed bottom-0 end-0 p-3" aria-live="polite"></div>
+
+    <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <script type="module" src="/js/main.js?v=7"></script>
+</body>
+</html>
