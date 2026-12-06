@@ -13,3 +13,11 @@ export function formatBytes(bytes) {
     if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MB`;
     return `${(n / 1024 ** 3).toFixed(2)} GB`;
 }
+
+export function formatDuration(seconds) {
+    const total = Number(seconds);
+    if (total < 0) return "—";
+    if (total < 60) return `${total} s`;
+    if (total < 3600) return `${Math.floor(total / 60)} min ${total % 60} s`;
+    return `${Math.floor(total / 3600)} h ${Math.floor((total % 3600) / 60)} min`;
+}

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>HAProxy UI</title>
     <link rel="stylesheet" href="/vendor/bootstrap/bootstrap.min.css">
-    <link rel="stylesheet" href="/css/style.css?v=7">
+    <link rel="stylesheet" href="/css/style.css?v=8">
 </head>
 <body class="bg-body-tertiary">
     <nav class="navbar navbar-expand bg-dark sticky-top" data-bs-theme="dark">
@@ -29,6 +29,7 @@
             <li class="nav-item"><button class="nav-link active" data-tab="dashboard" role="tab" aria-selected="true" type="button">Temps réel</button></li>
             <li class="nav-item"><button class="nav-link" data-tab="config" role="tab" aria-selected="false" type="button">Configuration</button></li>
             <li class="nav-item"><button class="nav-link" data-tab="raw" role="tab" aria-selected="false" type="button">haproxy.cfg</button></li>
+            <li class="nav-item"><button class="nav-link" data-tab="redis" role="tab" aria-selected="false" type="button">Sessions Redis</button></li>
         </ul>
 
         <div class="tab-content">
@@ -127,6 +128,37 @@
                     </div>
                     <pre id="raw-config" class="code-viewer mb-0 p-3 bg-dark text-light">Chargement…</pre>
                     <textarea id="raw-config-editor" class="code-editor form-control font-monospace rounded-0 d-none" spellcheck="false" aria-label="Éditeur haproxy.cfg"></textarea>
+                </div>
+            </section>
+
+            <section id="tab-redis" class="tab-pane fade">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <h2 class="h5 mb-0">Sessions Redis</h2>
+                            <small id="redis-endpoint" class="text-body-secondary">—</small>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span id="redis-status" class="badge text-bg-secondary">Connexion…</span>
+                            <button id="btn-refresh-redis" class="btn btn-outline-secondary btn-sm" type="button">Actualiser</button>
+                            <button id="btn-flush-redis" class="btn btn-outline-danger btn-sm" type="button">Tout supprimer</button>
+                        </div>
+                    </div>
+                    <div id="redis-error" class="alert alert-danger m-3 mb-0 d-none"></div>
+                    <div id="redis-empty" class="card-body text-center text-body-secondary py-5 d-none">Aucune session dans Redis.</div>
+                    <div id="redis-table-wrap" class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Identifiant</th>
+                                    <th class="text-end">Expire dans</th>
+                                    <th class="text-end">Taille</th>
+                                    <th class="text-end">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="redis-sessions"></tbody>
+                        </table>
+                    </div>
                 </div>
             </section>
         </div>
@@ -352,9 +384,24 @@
         </div>
     </div>
 
+    <div id="modal-redis-session" class="modal fade" tabindex="-1" aria-labelledby="modal-redis-session-title" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3 id="modal-redis-session-title" class="modal-title h5">Session</h3>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">Expire dans <strong id="redis-session-ttl">—</strong></p>
+                    <pre id="redis-session-data" class="code-box bg-dark text-light rounded p-3 mb-0"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="toast-container" class="toast-container position-fixed bottom-0 end-0 p-3" aria-live="polite"></div>
 
     <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
-    <script type="module" src="/js/main.js?v=7"></script>
+    <script type="module" src="/js/main.js?v=8"></script>
 </body>
 </html>
