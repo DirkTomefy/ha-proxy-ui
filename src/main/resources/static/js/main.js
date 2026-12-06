@@ -2,6 +2,7 @@ import { onClick } from "./core/dom.js";
 import { bindTabs, onTabShown, switchTab } from "./core/tabs.js";
 import { bindRawConfig, loadRawConfig } from "./features/config/rawConfig.js";
 import { bindValidation } from "./features/config/validation.js";
+import { bindRedis, loadRedis } from "./features/redis/redisController.js";
 import { bindSectionForm } from "./features/sections/sectionForm.js";
 import { loadSections } from "./features/sections/sectionsData.js";
 import { bindSectionsGrid } from "./features/sections/sectionsGrid.js";
@@ -20,6 +21,7 @@ function bindAll() {
     bindServerForm();
     bindSectionsGrid();
     bindRawConfig();
+    bindRedis();
 }
 
 function loadInitialData() {
@@ -31,5 +33,6 @@ function loadInitialData() {
 
 onTabShown("raw", loadRawConfig);
 onTabShown("config", loadSections);
+onTabShown("redis", loadRedis);
 bindAll();
 loadInitialData();

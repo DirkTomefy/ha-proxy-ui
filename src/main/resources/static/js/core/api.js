@@ -9,8 +9,8 @@ function parseBody(text) {
     }
 }
 
-export async function apiFetch(path, options = {}) {
-    const res = await fetch(`${API}${path}`, {
+export async function apiFetch(path, options = {}, base = API) {
+    const res = await fetch(`${base}${path}`, {
         cache: "no-store",
         headers: { "Content-Type": "application/json", ...(options.headers || {}) },
         ...options,
@@ -22,7 +22,7 @@ export async function apiFetch(path, options = {}) {
     return data;
 }
 
-export const apiSend = (path, method, body) =>
-    apiFetch(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+export const apiSend = (path, method, body, base = API) =>
+    apiFetch(path, { method, body: body === undefined ? undefined : JSON.stringify(body) }, base);
 
 export const enc = encodeURIComponent;
